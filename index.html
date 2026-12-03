@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rendszerüzemeltetői Tudáspróba – Interaktív Teszt</title>
+    <!-- Tailwind CSS betöltése -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter betűtípus betöltése -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Ragadós (sticky) fejléc és összesítő sáv -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 py-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                        <svg class="w-6 h-6 text-indigo-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"></path>
+                        </svg>
+                        Rendszerüzemeltetői Tesztsor
+                    </h1>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                        20 szakmai kérdés részletes válasz- és fogalommagyarázattal
+                    </p>
+                </div>
+
+                <!-- Eredményjelző statisztikák -->
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-sm">
+                    <div class="bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5 flex items-center gap-1.5">
+                        <span class="text-slate-500">Ellenőrizve:</span>
+                        <span id="stat-checked" class="font-bold text-slate-900">0 / 20</span>
+                    </div>
+                    <div class="bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-1.5 flex items-center gap-1.5">
+                        <span class="text-indigo-700">Pontszám:</span>
+                        <span id="stat-score" class="font-bold text-indigo-900">0 / 20</span>
+                        <span id="stat-percent" class="text-xs font-medium text-indigo-600">(0%)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Vezérlőgombok és szűrők -->
+            <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Kérdések szűrése">
+                    <button type="button" data-filter="all" class="filter-btn active px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition">
+                        Összes (20)
+                    </button>
+                    <button type="button" data-filter="unanswered" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+                        Még nem ellenőrzött
+                    </button>
+                    <button type="button" data-filter="incorrect" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+                        Hibás / Részleges
+                    </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="btn-check-all" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 active:scale-[0.99] transition shadow-sm">
+                        Összes ellenőrzése
+                    </button>
+                    <button type="button" id="btn-reset" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 active:scale-[0.99] transition">
+                        Újrakezdés (újrakeverés)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Üzenetdoboz (alert() helyett) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Fő tartalom: kérdéskártyák listája -->
+    <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <!-- Szakmai megjegyzés sáv -->
+        <div class="mb-6 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm text-sm text-slate-600 flex items-start gap-3">
+            <svg class="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            <div>
+                <p class="font-medium text-slate-800">Használati tudnivalók</p>
+                <p class="mt-0.5 leading-relaxed">
+                    A válaszlehetőségek sorrendje minden indításkor és újrakezdéskor véletlenszerűen keveredik. Minden kérdés fejlécében jelöljük, hogy egyetlen vagy több helyes választ kell megjelölnöd. Az ellenőrzés után minden egyes opcióhoz részletes szakmai magyarázatot kapsz.
+                </p>
+            </div>
+        </div>
+
+        <!-- Kérdések konténere -->
+        <div id="questions-container" class="space-y-6"></div>
+
+        <!-- Üres állapot szűrésnél -->
+        <div id="empty-filter-state" class="hidden bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
+            <p class="text-slate-700 font-semibold text-base">Nincs a kiválasztott szűrőnek megfelelő kérdés.</p>
+            <p class="text-slate-500 text-sm mt-1">Válts vissza az „Összes (20)” nézetre a teljes feladatsor megtekintéséhez.</p>
+        </div>
+
+        <!-- Alsó összesítő kártya -->
+        <section id="bottom-summary" class="mt-8 bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">Teszt összesítés</h2>
+                    <p id="summary-text" class="text-sm text-slate-600 mt-1">
+                        Még nem ellenőriztél egyetlen kérdést sem. Válaszd ki a megoldásokat, majd kattints az ellenőrzésre!
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button" id="btn-check-all-bottom" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm">
+                        Összes ellenőrzése
+                    </button>
+                    <button type="button" id="btn-reset-bottom" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 text-slate-800 hover:bg-slate-200 transition">
+                        Teszt újrakezdése
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Lábléc -->
+    <footer class="border-t border-slate-200 bg-white py-5 mt-8">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center text-xs text-slate-500">
+            Rendszerüzemeltetési felkészítő tesztalkalmazás • Interaktív önellenőrző felület
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * A 20 rendszerüzemeltetési kérdés teljes adatbázisa,
+         * minden egyes válaszlehetőséghez tartozó részletes szakmai magyarázattal.
+         */
+        const QUESTIONS_DATA = [
+            {
+                id: 1,
+                question: "1. Lehetséges-e egy Git repositoryt megosztani másokkal?",
+                options: [
+                    {
+                        id: "q1_a",
+                        text: "igen lehetséges bármelyik Git felhasználóval",
+                        isCorrect: true,
+                        explanation: "A Git egy elosztott verziókezelő rendszer (DVCS), amely kifejezetten csoportmunkára tervezett; távoli tárolókon (pl. GitHub, GitLab, Bitbucket vagy saját Git szerver) keresztül bármely jogosult felhasználóval megosztható."
+                    },
+                    {
+                        id: "q1_b",
+                        text: "nem lehetséges",
+                        isCorrect: false,
+                        explanation: "Téves állítás: a Git egyik legfontosabb alapfunkciója a közös fejlesztés és a forráskód megosztása."
+                    },
+                    {
+                        id: "q1_c",
+                        text: "igen, de csak olvasásra",
+                        isCorrect: false,
+                        explanation: "Téves állítás: a jogosultságok beállításától függően olvasási (clone/pull) és írási (push) hozzáférés is adható a közreműködőknek."
+                    },
+                    {
+                        id: "q1_d",
+                        text: "igen lehetséges, de csak munkahelyen belül",
+                        isCorrect: false,
+                        explanation: "Téves állítás: a megosztás nincs helyi hálózathoz vagy egyetlen szervezethez kötve, interneten keresztül bárkivel megosztható."
+                    }
+                ]
+            },
+            {
+                id: 2,
+                question: "2. Munkahelyén gyakran táblázatokat kell kitöltenie és visszaküldenie. A felsoroltak közül melyik az optimális és korszerű megoldás erre a feladatra?",
+                options: [
+                    {
+                        id: "q2_a",
+                        text: "Online táblázatok használata",
+                        isCorrect: true,
+                        explanation: "A felhőalapú táblázatkezelők (pl. Google Táblázatok, Microsoft 365 Excel Online) valós idejű együttműködést, automatikus verziókövetést és azonnali hozzáférést biztosítanak fájlküldözgetés nélkül."
+                    },
+                    {
+                        id: "q2_b",
+                        text: "Excel állományok küldése e-mailben oda vissza.",
+                        isCorrect: false,
+                        explanation: "Elavult munkamódszer, amely verziókáoszhoz (több párhuzamos, eltérő tartalmú másolathoz) vezet, és feleslegesen terheli a levelezőszervert."
+                    },
+                    {
+                        id: "q2_c",
+                        text: "A táblázatokat nyomtatva kell továbbítani.",
+                        isCorrect: false,
+                        explanation: "Papíralapú, lassú, költséges és utólagos manuális adatrögzítést vagy digitalizálást igényel."
+                    },
+                    {
+                        id: "q2_d",
+                        text: "Az excel táblázatot kinyomtatjuk, majd szkennelve visszaküldjük e-mailben.",
+                        isCorrect: false,
+                        explanation: "A legkevésbé hatékony megoldás, mivel a táblázatos adatok raszteres képpé alakulnak, így elveszítik szerkeszthetőségüket, kereshetőségüket és képleteiket."
+                    }
+                ]
+            },
+            {
+                id: 3,
+                question: "3. Lehetséges-e interneten egy képre vagy egy képrészletre rákeresni, hogy hasonló találatokat kapjunk?",
+                options: [
+                    {
+                        id: "q3_a",
+                        text: "Igen, bármilyen kép esetén lehet.",
+                        isCorrect: true,
+                        explanation: "A fordított képkereső szolgáltatások (pl. Google Lens, TinEye, Bing Visual Search) képesek saját feltöltött képre, webes képre vagy akár egy kép kivágott részletére is vizuális egyezéseket keresni."
+                    },
+                    {
+                        id: "q3_b",
+                        text: "Igen, de csak weben talált képre lehet",
+                        isCorrect: false,
+                        explanation: "Téves: saját eszközről feltöltött vagy vágólapról beillesztett képfájlokra is teljes értékűen működik a vizuális keresés."
+                    },
+                    {
+                        id: "q3_c",
+                        text: "Nem lehet.",
+                        isCorrect: false,
+                        explanation: "Téves: a képalapú (fordított) keresés ma már alapvető keresőmotor-funkció."
+                    },
+                    {
+                        id: "q3_d",
+                        text: "A feladat csak telefonon oldható meg, számítógépen nem",
+                        isCorrect: false,
+                        explanation: "Téves: asztali böngészőből (például Google Képkereső vagy Google Lens felületen) is gond nélkül használható."
+                    }
+                ]
+            },
+            {
+                id: 4,
+                question: "4. Mely megállapítások igazak a REST API technológiára?",
+                options: [
+                    {
+                        id: "q4_a",
+                        text: "HTTP kérésekkel kommunikál.",
+                        isCorrect: true,
+                        explanation: "A REST (Representational State Transfer) architektúra a szabványos HTTP/HTTPS metódusokat (GET, POST, PUT, PATCH, DELETE) használja az erőforrások kezelésére."
+                    },
+                    {
+                        id: "q4_b",
+                        text: "application/json adatformátumot használ.",
+                        isCorrect: true,
+                        explanation: "A modern REST API-k leggyakoribb és szabványos adatcsere-formátuma a JSON (MIME-típusa: application/json), amely könnyen olvasható és feldolgozható."
+                    },
+                    {
+                        id: "q4_c",
+                        text: "FTP kérésekkel kommunikál.",
+                        isCorrect: false,
+                        explanation: "Az FTP (File Transfer Protocol) fájlátviteli protokoll, a REST API-k nem erre épülnek."
+                    },
+                    {
+                        id: "q4_d",
+                        text: "text/css adatformátumot használ.",
+                        isCorrect: false,
+                        explanation: "A CSS (Cascading Style Sheets) weboldalak vizuális stílusának leírására szolgál, nem strukturált API adatcserére."
+                    }
+                ]
+            },
+            {
+                id: 5,
+                question: "5. Az ER (entity-relationship) modellben melyik lehet tulajdonságtípus?",
+                options: [
+                    {
+                        id: "q5_a",
+                        text: "egyszerű (atomi)",
+                        isCorrect: true,
+                        explanation: "Tovább már nem bontható elemi tulajdonság az egyed-kapcsolat modellben (például életkor, irányítószám, adószám)."
+                    },
+                    {
+                        id: "q5_b",
+                        text: "összetett",
+                        isCorrect: true,
+                        explanation: "Több egyszerű tulajdonságból álló attribútum (például teljes név = vezetéknév + keresztnév, vagy lakcím = irányítószám + település + utca)."
+                    },
+                    {
+                        id: "q5_c",
+                        text: "származtatott",
+                        isCorrect: true,
+                        explanation: "Más tárolt adatokból kiszámítható tulajdonság (például a tárolt születési dátumból számított életkor)."
+                    },
+                    {
+                        id: "q5_d",
+                        text: "táblás",
+                        isCorrect: false,
+                        explanation: "Az ER modellben nincs „táblás” tulajdonságtípus; a táblák (relációk) a relációs adatmodell fogalmai, amelyek az egyedekből (entity) és kapcsolatokból jönnek létre."
+                    }
+                ]
+            },
+            {
+                id: 6,
+                question: "6. Számítógépére email kliens alkalmazást telepített. Mit kell beállítani a levelező kliensben, hogy rendeltetésszerűen tudja használni?",
+                options: [
+                    {
+                        id: "q6_a",
+                        text: "SMTP szervert kell beállítani",
+                        isCorrect: true,
+                        explanation: "Az SMTP (Simple Mail Transfer Protocol) felelős a kimenő levelek továbbításáért a kliensből a levelezőszerver felé."
+                    },
+                    {
+                        id: "q6_b",
+                        text: "POP3 vagy IMAP szervert kell beállítani.",
+                        isCorrect: true,
+                        explanation: "A bejövő levelek letöltéséhez (POP3) vagy több eszköz közötti mappaszinkronizálásához (IMAP) a fogadó szerver adatait is meg kell adni."
+                    },
+                    {
+                        id: "q6_c",
+                        text: "DNS szervert kell beállítani",
+                        isCorrect: false,
+                        explanation: "A DNS névfeloldást végez az operációs rendszer és a hálózati interfész szintjén, nem a levelező kliens alkalmazásban konfigurálandó."
+                    },
+                    {
+                        id: "q6_d",
+                        text: "DHCP szervert kell beállítani",
+                        isCorrect: false,
+                        explanation: "A DHCP az automatikus IP-cím és hálózati paraméterek kiosztásáért felel a helyi hálózaton, nincs köze a levelező kliens beállításához."
+                    }
+                ]
+            },
+            {
+                id: 7,
+                question: "7. A munkahelyén használt számítógépen sérült a felhasználói program konfigurációs állománya (amiben a beállításait tárolja a program). Hogyan oldaná meg a problémát?",
+                options: [
+                    {
+                        id: "q7_a",
+                        text: "Másik gépről szerezne egy hibátlan konfigurációs állományt.",
+                        isCorrect: true,
+                        explanation: "Egy azonos verziójú és vállalati környezetű munkaállomásról átmásolt ép konfigurációs fájl gyorsan helyreállítja a program működését."
+                    },
+                    {
+                        id: "q7_b",
+                        text: "Újra telepíteni a programot, hogy a sérült állomány cseréje megtörténjen.",
+                        isCorrect: true,
+                        explanation: "A program újratelepítése (vagy javító telepítése) alapértelmezett, hibátlan konfigurációs fájlt hoz létre a sérült állomány helyett."
+                    },
+                    {
+                        id: "q7_c",
+                        text: "Interneten keresne egy alkalmas konfigurációs állományt.",
+                        isCorrect: false,
+                        explanation: "Komoly biztonsági kockázatot jelent (kártevőt vagy idegen szerveradatokat tartalmazhat), és nem biztos, hogy illeszkedik a belső vállalati környezethez."
+                    },
+                    {
+                        id: "q7_d",
+                        text: "Más programot vásárolna a cégnek, mert máshogy nem oldható meg a probléma.",
+                        isCorrect: false,
+                        explanation: "Teljesen aránytalan és szakszerűtlen megoldás egy egyszerű, helyreállítható konfigurációs fájlhiba miatt."
+                    }
+                ]
+            },
+            {
+                id: 8,
+                question: "8. Forgalomirányítójának két interfészén is az FE80::1-es cím van beállítva. Mely állítások igazak ebben az esetben?",
+                options: [
+                    {
+                        id: "q8_a",
+                        text: "A két cím nem zavarja egymást, mert link local címek, más hálózatban vannak.",
+                        isCorrect: true,
+                        explanation: "A link-local (FE80::/10) címek kizárólag az adott fizikai vagy logikai hálózati szegmensen (linken) belül érvényesek, a router nem továbbítja őket másik hálózatba. Mivel a két interfész két külön hálózati szegmensre csatlakozik, azonos link-local cím (pl. FE80::1) beállítása teljesen szabályos és a gyakorlatban is bevett módszer az alapértelmezett átjáró egységesítésére."
+                    },
+                    {
+                        id: "q8_b",
+                        text: "Mindkét cím prefix /64.",
+                        isCorrect: true,
+                        explanation: "Az IPv6 szabvány szerint a link-local egyedi (unicast) címek előtaghossza minden esetben /64 (az első 64 bit a rögzített FE80::/64 előtag, a második 64 bit pedig az Interface ID)."
+                    },
+                    {
+                        id: "q8_c",
+                        text: "Meg kell változtatnia az egyik címet a helyes működéshez.",
+                        isCorrect: false,
+                        explanation: "Mivel a két interfész eltérő hálózati szegmenshez (linkhez) tartozik, nincs címütközés; az IPv6 szomszédfelderítés (NDP) az adott interfészhez kötve kezeli a link-local címeket, így módosításra nincs szükség."
+                    },
+                    {
+                        id: "q8_d",
+                        text: "A két cím használható forgalomirányításra is.",
+                        isCorrect: false,
+                        explanation: "A link-local címek nem irányíthatók (non-routable) a különböző alhálózatok között: a forgalomirányító az ilyen célcímű csomagokat nem továbbítja másik interfészre, kizárólag a közvetlen szomszédokkal való kommunikációra és next-hop azonosításra szolgálnak."
+                    }
+                ]
+            },
+            {
+                id: 9,
+                question: "9. Mit jelent az, hogy a kapcsoló portsűrűsége nyolc?",
+                options: [
+                    {
+                        id: "q9_a",
+                        text: "A kapcsolónak nyolc portja van.",
+                        isCorrect: true,
+                        explanation: "A portsűrűség (port density) egy hálózati eszközön található fizikai portok (csatlakozók) összesített számát jelenti."
+                    },
+                    {
+                        id: "q9_b",
+                        text: "A kapcsolónak csak nyolc portját lehet EtherChannel-hez rendelni.",
+                        isCorrect: false,
+                        explanation: "Az EtherChannel (portcsatorna) maximális tagszámát az adott szabvány és az eszköz típusa határozza meg, nem a portsűrűség fogalma."
+                    },
+                    {
+                        id: "q9_c",
+                        text: "Nyolc VLAN-t tud kezelni",
+                        isCorrect: false,
+                        explanation: "A támogatható VLAN-ok száma az eszköz szoftveres és hardveres kapacitásától függ, nem a fizikai portok számától."
+                    },
+                    {
+                        id: "q9_d",
+                        text: "Nyolc keretet tud egyszerre kezelni, bufferelni.",
+                        isCorrect: false,
+                        explanation: "A keretpufferelés memóriakapacitás kérdése, semmi köze a portsűrűséghez."
+                    }
+                ]
+            },
+            {
+                id: 10,
+                question: "10. Kapcsolt hálózatán az eddigi gyökérponti híd helyett másik kapcsolót szeretne gyökérponti hídként kijelölni. Mit kell tennie?",
+                options: [
+                    {
+                        id: "q10_a",
+                        text: "A kijelölendő eszközön a legkisebbre kell állítani a prioritást",
+                        isCorrect: true,
+                        explanation: "Az STP (Spanning Tree Protocol) a legalacsonyabb Bridge ID-val rendelkező kapcsolót választja gyökérhídnak (Root Bridge), amelynek elsődleges összetevője a Bridge Priority érték (alapértelmezetten 32768)."
+                    },
+                    {
+                        id: "q10_b",
+                        text: "A kijelölendő eszközön a legnagyobbra kell állítani a prioritást",
+                        isCorrect: false,
+                        explanation: "A nagyobb prioritási érték rontja a kapcsoló esélyét a gyökérhíd szerepre, mivel az STP a legkisebb értéket részesíti előnyben."
+                    },
+                    {
+                        id: "q10_c",
+                        text: "Extended System ID-t kell használni az eszközön, ami nagyobb a többinél",
+                        isCorrect: false,
+                        explanation: "Az Extended System ID a VLAN azonosítót hordozza a Bridge ID mezőben, és a kisebb érték előnyösebb, nem a nagyobb."
+                    },
+                    {
+                        id: "q10_d",
+                        text: "Extended System ID-t kell használni az eszközön, ami kisebb a többinél",
+                        isCorrect: false,
+                        explanation: "Az Extended System ID értéke maga a VLAN ID, így nem ezzel szabályozzuk a gyökérhíd-választást, hanem a Bridge Priority beállításával."
+                    }
+                ]
+            },
+            {
+                id: 11,
+                question: "11. A felsoroltak közül melyik protokoll kapcsolódik a VLAN-okhoz?",
+                options: [
+                    {
+                        id: "q11_a",
+                        text: "IEEE 802.1q",
+                        isCorrect: true,
+                        explanation: "Az IEEE 802.1Q a szabványos VLAN-címkézési (tagging) protokoll, amely 4 bájtos címkét illeszt az Ethernet keretbe a trönk (trunk) portokon."
+                    },
+                    {
+                        id: "q11_b",
+                        text: "IEEE 802.11",
+                        isCorrect: false,
+                        explanation: "A vezeték nélküli helyi hálózatok (Wi-Fi / WLAN) szabványcsaládja."
+                    },
+                    {
+                        id: "q11_c",
+                        text: "IEEE 802.3",
+                        isCorrect: false,
+                        explanation: "A vezetékes Ethernet hálózatok fizikai és adatkapcsolati rétegbeli szabványa."
+                    },
+                    {
+                        id: "q11_d",
+                        text: "A fentiek közül egyik sem.",
+                        isCorrect: false,
+                        explanation: "Téves, mivel az IEEE 802.1Q közvetlenül a VLAN-ok szabványa."
+                    }
+                ]
+            },
+            {
+                id: 12,
+                question: "12. A felsorolt protokollok közül melyik NEM FHRP megoldás?",
+                options: [
+                    {
+                        id: "q12_a",
+                        text: "Ethernet",
+                        isCorrect: true,
+                        explanation: "Az Ethernet egy L1/L2-es vezetékes hálózati technológia, nem pedig első ugrásos redundanciaprotokoll (First Hop Redundancy Protocol)."
+                    },
+                    {
+                        id: "q12_b",
+                        text: "GLBP",
+                        isCorrect: false,
+                        explanation: "A Gateway Load Balancing Protocol egy Cisco-specifikus FHRP megoldás, amely az átjáró-redundancia mellett terheléselosztást is végez."
+                    },
+                    {
+                        id: "q12_c",
+                        text: "HSRP",
+                        isCorrect: false,
+                        explanation: "A Hot Standby Router Protocol egy Cisco-szabadalmú FHRP protokoll az alapértelmezett átjáró redundanciájához."
+                    },
+                    {
+                        id: "q12_d",
+                        text: "VRRP",
+                        isCorrect: false,
+                        explanation: "A Virtual Router Redundancy Protocol egy nyílt, gyártófüggetlen szabványú FHRP protokoll."
+                    }
+                ]
+            },
+            {
+                id: 13,
+                question: "13. A felsoroltak közül melyik képes a legjobban akadályozni egy WIFI jel terjedését?",
+                options: [
+                    {
+                        id: "q13_a",
+                        text: "betonfal",
+                        isCorrect: true,
+                        explanation: "A nagy sűrűségű anyagok és a vasbetonban található fém (vasalás) erősen elnyelik és visszaverik a rádiófrekvenciás (2,4 GHz / 5 GHz) jeleket."
+                    },
+                    {
+                        id: "q13_b",
+                        text: "papírlap",
+                        isCorrect: false,
+                        explanation: "Minimális jelcsillapítást okoz, szinte akadálytalanul áthatol rajta a Wi-Fi jel."
+                    },
+                    {
+                        id: "q13_c",
+                        text: "gipszkarton",
+                        isCorrect: false,
+                        explanation: "Viszonylag kis mértékben csillapítja a rádióhullámokat a tömör vagy vasalt betonfalhoz képest."
+                    },
+                    {
+                        id: "q13_d",
+                        text: "fatábla",
+                        isCorrect: false,
+                        explanation: "Mérsékelt csillapítást okoz, jóval kisebb mértékben akadályozza a jelet, mint a betonfal."
+                    }
+                ]
+            },
+            {
+                id: 14,
+                question: "14. Melyik kártevő teszi lehetővé, hogy a számítógép billentyűzetén minden leütés naplózásra kerüljön?",
+                options: [
+                    {
+                        id: "q14_a",
+                        text: "keylogger",
+                        isCorrect: true,
+                        explanation: "A billentyűnaplózó (keylogger) olyan kémprogram vagy hardveres eszköz, amely rögzíti a felhasználó billentyűleütéseit (pl. jelszavak, bankkártyaadatok megszerzéséhez)."
+                    },
+                    {
+                        id: "q14_b",
+                        text: "trójai",
+                        isCorrect: false,
+                        explanation: "Hasznosnak tűnő programnak álcázott kártevő, amely hátsó kaput nyit vagy egyéb káros kódot juttat a rendszerbe, de nem kifejezetten billentyűnaplózó."
+                    },
+                    {
+                        id: "q14_c",
+                        text: "ransomware",
+                        isCorrect: false,
+                        explanation: "Zsarolóvírus, amely titkosítja a felhasználó fájljait, és váltságdíjat követel a feloldásukért."
+                    },
+                    {
+                        id: "q14_d",
+                        text: "hardware",
+                        isCorrect: false,
+                        explanation: "Nem kártevőtípus, hanem a számítógép fizikai eszközeinek összefoglaló neve."
+                    }
+                ]
+            },
+            {
+                id: 15,
+                question: "15. Több területű OSPF alkalmazása esetén hogyan tudja megvalósítani a területek között (inter-area) forgalomirányítást?",
+                options: [
+                    {
+                        id: "q15_a",
+                        text: "Mindegyik területet közvetlenül vagy virtuálisan a 0-s területhez csatlakoztatja",
+                        isCorrect: true,
+                        explanation: "A többrétegű OSPF architektúrában minden nem-gerinc területnek (non-backbone area) csatlakoznia kell a 0-s gerinchálózati területhez (Area 0) közvetlenül egy ABR-en keresztül, vagy szükség esetén virtuális link (virtual-link) segítségével. Ez a legpontosabb, teljes körű szabály."
+                    },
+                    {
+                        id: "q15_b",
+                        text: "Mindegyik területet közvetlenül a 0-s terülehez csatlakoztatja",
+                        isCorrect: true,
+                        explanation: "Ez az alapértelmezett, legtisztább tervezési mód (a fenti teljesebb szabály egyik esete), amely szintén biztosítja az inter-area útválasztást az Area 0-n keresztül."
+                    },
+                    {
+                        id: "q15_c",
+                        text: "Mindegyik területet közvetlenül az egyes területhez csatlakoztatja.",
+                        isCorrect: false,
+                        explanation: "Az OSPF-ben az Area 0 (és nem az Area 1) tölti be a központi gerinchálózat (backbone) szerepét."
+                    },
+                    {
+                        id: "q15_d",
+                        text: "A területeket tetszőlegesen csatlakoztatja egymáshoz.",
+                        isCorrect: false,
+                        explanation: "A hurokmentesség megőrzése miatt az OSPF tiltja, hogy két nem-0-s terület közvetlenül egymáson keresztül cseréljen inter-area útvonalakat az Area 0 érintése nélkül."
+                    }
+                ]
+            },
+            {
+                id: 16,
+                question: "16. A felsoroltak közül melyek VPN megoldások?",
+                options: [
+                    {
+                        id: "q16_a",
+                        text: "Site-to-site (Telephelyek közötti)",
+                        isCorrect: true,
+                        explanation: "Két vagy több földrajzilag elkülönülő hálózatot (például központot és fiókirodát) köt össze biztonságos, titkosított alagúton keresztül."
+                    },
+                    {
+                        id: "q16_b",
+                        text: "Remote Access (Távoli hozzáférésű)",
+                        isCorrect: true,
+                        explanation: "Egyedi távoli felhasználók (például otthonról vagy útközben dolgozók) számára biztosít titkosított csatlakozást a vállalati belső hálózathoz."
+                    },
+                    {
+                        id: "q16_c",
+                        text: "Unsecured Connection (Nem biztonságos kapcsolat)",
+                        isCorrect: false,
+                        explanation: "Titkosítatlan kommunikációt jelent, ami ellentétes a VPN (Virtual Private Network) alapvető biztonsági céljával."
+                    },
+                    {
+                        id: "q16_d",
+                        text: "PPPoE.(Ponot-pont Etherneten)",
+                        isCorrect: false,
+                        explanation: "A Point-to-Point Protocol over Ethernet az internet-hozzáférés hitelesítésére és kapszulázására szolgáló protokoll (pl. DSL-nél), önmagában nem nyújt titkosított VPN-kapcsolatot."
+                    }
+                ]
+            },
+            {
+                id: 17,
+                question: "17. Melyik állítás NEM igaz a SaaS (Software as a Sevice) felhőszolgáltatási szintre?",
+                options: [
+                    {
+                        id: "q17_a",
+                        text: "Az SaaS esetében a felhasználó informatikai struktúrát bérelhet használat alapú díjfizetéssel.",
+                        isCorrect: true,
+                        explanation: "Ez az állítás NEM igaz a SaaS-ra (ezért ez a helyes válasz a kérdésre), mert az informatikai infrastruktúra (virtuális gépek, hálózat, tárhely) bérlése az IaaS (Infrastructure as a Service) modellre jellemző."
+                    },
+                    {
+                        id: "q17_b",
+                        text: "Az SaaS esetében a felhőszolgáltatók üzemeltetik és kezelik az alkalmazásokat, valamint a háttér-struktúrát.",
+                        isCorrect: false,
+                        explanation: "Ez az állítás igaz a SaaS modellre: a szolgáltató felel a teljes szoftveres, platform- és hardveres környezet üzemeltetéséért."
+                    },
+                    {
+                        id: "q17_c",
+                        text: "A felhasználók az interneten keresztül kapcsolódnak az alkalmazásokhoz.",
+                        isCorrect: false,
+                        explanation: "Ez igaz a SaaS szolgáltatásokra (általában webböngészőből vagy vékony kliensalkalmazásból érhetők el)."
+                    },
+                    {
+                        id: "q17_d",
+                        text: "A szolgáltatott szoftverek révén szoftveralkalmazások tehetők elérhetővé az interneten.",
+                        isCorrect: false,
+                        explanation: "Ez maga a SaaS szolgáltatási modell alapdefiníciója, tehát igaz állítás."
+                    }
+                ]
+            },
+            {
+                id: 18,
+                question: "18. A felsoroltak közül mely szolgáltatások állíthatók be LINUX szerveren?",
+                options: [
+                    {
+                        id: "q18_a",
+                        text: "FTP",
+                        isCorrect: true,
+                        explanation: "Fájlátviteli szolgáltatás, amely Linuxon például vsftpd vagy ProFTPD démonokkal könnyen telepíthető és konfigurálható."
+                    },
+                    {
+                        id: "q18_b",
+                        text: "DHCP",
+                        isCorrect: true,
+                        explanation: "Automatikus IP-cím kiosztó szolgáltatás, amely Linux szerveren például isc-dhcp-server vagy Kea DHCP segítségével állítható be."
+                    },
+                    {
+                        id: "q18_c",
+                        text: "DNS",
+                        isCorrect: true,
+                        explanation: "Névfeloldó szolgáltatás, amely Linux környezetben például BIND9 vagy Unbound szerverrel valósítható meg."
+                    },
+                    {
+                        id: "q18_d",
+                        text: "STP",
+                        isCorrect: false,
+                        explanation: "A Spanning Tree Protocol elsősorban L2-es hálózati kapcsolók (switchek) hurokmentesítő protokollja, nem tipikus szerverszolgáltatás (bár Linux bridge interfészen technikailag bekapcsolható)."
+                    }
+                ]
+            },
+            {
+                id: 19,
+                question: "19. Melyik protokollhoz köthető az MIB (Management Information Base)?",
+                options: [
+                    {
+                        id: "q19_a",
+                        text: "SNMP",
+                        isCorrect: true,
+                        explanation: "Az SNMP (Simple Network Management Protocol) a hálózati eszközök felügyelt paramétereit hierarchikus adatbázisban, az úgynevezett MIB-ben tárolja, amelyet OID azonosítókkal ér el."
+                    },
+                    {
+                        id: "q19_b",
+                        text: "SMTP",
+                        isCorrect: false,
+                        explanation: "Elektronikus levelek továbbítására szolgáló protokoll, nem használ MIB adatbázist."
+                    },
+                    {
+                        id: "q19_c",
+                        text: "SYSLOG",
+                        isCorrect: false,
+                        explanation: "Rendszernaplók továbbítására és központi gyűjtésére szolgáló protokoll."
+                    },
+                    {
+                        id: "q19_d",
+                        text: "LLDP",
+                        isCorrect: false,
+                        explanation: "Link Layer Discovery Protocol, amely a közvetlenül kapcsolódó szomszédos hálózati eszközök felderítésére szolgál."
+                    }
+                ]
+            },
+            {
+                id: 20,
+                question: "20. Ha a hálózatunk tervezésénél redundáns megoldásokat alkalmazunk, akkor miket fog ez biztosítani a hálózat működésében?",
+                options: [
+                    {
+                        id: "q20_a",
+                        text: "nagyobb rendelkezésre állás",
+                        isCorrect: true,
+                        explanation: "A tartalék eszközök és alternatív útvonalak révén egy komponens meghibásodása esetén is működőképes marad a hálózat (magas rendelkezésre állás / High Availability)."
+                    },
+                    {
+                        id: "q20_b",
+                        text: "sávszélesség növelése",
+                        isCorrect: true,
+                        explanation: "A párhuzamos kapcsolatok összefogásával (pl. EtherChannel / link aggregáció) a redundáns utak egyidejű terheléselosztással növelik az átviteli kapacitást."
+                    },
+                    {
+                        id: "q20_c",
+                        text: "titkosítás",
+                        isCorrect: false,
+                        explanation: "A titkosítás az adatok bizalmasságát védi (pl. IPsec, TLS), nem a redundancia feladata."
+                    },
+                    {
+                        id: "q20_d",
+                        text: "alagút technológia",
+                        isCorrect: false,
+                        explanation: "A tunneling (pl. GRE, VPN) csomagok beágyazását jelenti egy másik protokollba, ami önmagában nem jelent redundanciát."
+                    }
+                ]
+            }
+        ];
+
+        // Alkalmazás állapota
+        let shuffledQuestions = [];
+        let userSelections = {}; // { [questionId]: Set<optionId> }
+        let checkedStates = {};  // { [questionId]: { status: 'correct' | 'partial' | 'incorrect', score: number } }
+        let currentFilter = 'all';
+
+        /**
+         * Fisher-Yates (Knuth) véletlenszerű keverő algoritmus.
+         * Nem módosítja az eredeti tömböt, új kevert másolatot ad vissza.
+         */
+        function shuffleArray(array) {
+            const copy = [...array];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        /**
+         * Diszkrét értesítés megjelenítése az alert() helyett.
+         */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'warning'
+                ? 'bg-amber-900 text-amber-50 border-amber-700'
+                : 'bg-slate-900 text-white border-slate-700';
+
+            toast.className = `${bgClass} border px-4 py-3 rounded-xl shadow-lg text-sm font-medium mb-2 transition-all duration-300 transform translate-y-2 opacity-0 pointer-events-auto flex items-center justify-between gap-3`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        /**
+         * Teszt inicializálása és a válaszok újrakeverése.
+         */
+        function initQuiz() {
+            shuffledQuestions = QUESTIONS_DATA.map(q => ({
+                ...q,
+                correctCount: q.options.filter(o => o.isCorrect).length,
+                options: shuffleArray(q.options)
+            }));
+
+            userSelections = {};
+            checkedStates = {};
+            QUESTIONS_DATA.forEach(q => {
+                userSelections[q.id] = new Set();
+            });
+
+            renderQuestions();
+            updateStats();
+        }
+
+        /**
+         * Kérdés kiértékelése a kiválasztott válaszok alapján.
+         */
+        function evaluateQuestion(questionId) {
+            const question = shuffledQuestions.find(q => q.id === questionId);
+            if (!question) return;
+
+            const selected = userSelections[questionId];
+            if (!selected || selected.size === 0) {
+                showToast(`A(z) ${questionId}. kérdésnél még nem jelöltél be választ!`, 'warning');
+                return false;
+            }
+
+            const correctIds = new Set(question.options.filter(o => o.isCorrect).map(o => o.id));
+            let selectedCorrect = 0;
+            let selectedIncorrect = 0;
+
+            selected.forEach(optId => {
+                if (correctIds.has(optId)) {
+                    selectedCorrect++;
+                } else {
+                    selectedIncorrect++;
+                }
+            });
+
+            let status = 'incorrect';
+            let score = 0;
+
+            if (selectedCorrect === correctIds.size && selectedIncorrect === 0) {
+                status = 'correct';
+                score = 1;
+            } else if (selectedCorrect > 0) {
+                status = 'partial';
+                score = Math.max(0, (selectedCorrect - selectedIncorrect) / correctIds.size);
+            } else {
+                status = 'incorrect';
+                score = 0;
+            }
+
+            checkedStates[questionId] = { status, score };
+            return true;
+        }
+
+        /**
+         * Statisztikák és összesítő sáv frissítése.
+         */
+        function updateStats() {
+            const total = shuffledQuestions.length;
+            const checkedIds = Object.keys(checkedStates);
+            const checkedCount = checkedIds.length;
+
+            let totalScore = 0;
+            let fullCorrectCount = 0;
+            let partialCount = 0;
+            let incorrectCount = 0;
+
+            checkedIds.forEach(id => {
+                const state = checkedStates[id];
+                totalScore += state.score;
+                if (state.status === 'correct') fullCorrectCount++;
+                else if (state.status === 'partial') partialCount++;
+                else incorrectCount++;
+            });
+
+            const roundedScore = Number.isInteger(totalScore) ? totalScore : totalScore.toFixed(2);
+            const percent = Math.round((totalScore / total) * 100);
+
+            document.getElementById('stat-checked').textContent = `${checkedCount} / ${total}`;
+            document.getElementById('stat-score').textContent = `${roundedScore} / ${total}`;
+            document.getElementById('stat-percent').textContent = `(${percent}%)`;
+
+            const summaryEl = document.getElementById('summary-text');
+            if (checkedCount === 0) {
+                summaryEl.textContent = "Még nem ellenőriztél egyetlen kérdést sem. Válaszd ki a megoldásokat, majd kattints az ellenőrzésre!";
+            } else {
+                summaryEl.innerHTML = `Ellenőrzött kérdések: <strong>${checkedCount}/${total}</strong> • Teljesen helyes: <strong class="text-emerald-700">${fullCorrectCount}</strong> • Részben helyes: <strong class="text-amber-700">${partialCount}</strong> • Helytelen: <strong class="text-rose-700">${incorrectCount}</strong> • Összpontszám: <strong>${roundedScore} pont (${percent}%)</strong>.`;
+            }
+        }
+
+        /**
+         * Egyetlen opció HTML-jének előállítása (ellenőrzés előtti és utáni állapottal).
+         */
+        function renderOptionHTML(question, option, isChecked) {
+            const isSelected = userSelections[question.id].has(option.id);
+            const isMulti = question.correctCount > 1;
+            const inputType = isMulti ? 'checkbox' : 'radio';
+
+            let containerClasses = "relative flex items-start gap-3 p-3.5 rounded-xl border transition select-none ";
+            let badgeHTML = "";
+
+            if (!isChecked) {
+                containerClasses += isSelected
+                    ? "border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500 cursor-pointer"
+                    : "border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 cursor-pointer";
+            } else {
+                if (option.isCorrect && isSelected) {
+                    containerClasses += "border-emerald-500 bg-emerald-50/80";
+                    badgeHTML = `<span class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 shrink-0">✓ Helyes (kiválasztva)</span>`;
+                } else if (option.isCorrect && !isSelected) {
+                    containerClasses += "border-emerald-400 border-dashed bg-emerald-50/40";
+                    badgeHTML = `<span class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 shrink-0">✓ Helyes válasz</span>`;
+                } else if (!option.isCorrect && isSelected) {
+                    containerClasses += "border-rose-500 bg-rose-50/80";
+                    badgeHTML = `<span class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 shrink-0">✕ Tévesen jelölve</span>`;
+                } else {
+                    containerClasses += "border-slate-200 bg-slate-50/60 opacity-75";
+                }
+            }
+
+            return `
+                <label class="${containerClasses}">
+                    <input
+                        type="${inputType}"
+                        name="question_${question.id}"
+                        value="${option.id}"
+                        ${isSelected ? 'checked' : ''}
+                        ${isChecked ? 'disabled' : ''}
+                        data-qid="${question.id}"
+                        data-oid="${option.id}"
+                        class="option-input mt-1 w-4 h-4 text-indigo-600 border-slate-300 focus:ring-indigo-500 ${isMulti ? 'rounded' : 'rounded-full'} shrink-0"
+                    >
+                    <div class="flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <span class="text-sm sm:text-base font-medium text-slate-800 leading-snug">${option.text}</span>
+                        ${badgeHTML}
+                    </div>
+                </label>
+            `;
+        }
+
+        /**
+         * Ellenőrzés utáni részletes magyarázó doboz renderelése minden opcióhoz.
+         */
+        function renderExplanationBoxHTML(question, checkState) {
+            let statusBanner = "";
+            if (checkState.status === 'correct') {
+                statusBanner = `
+                    <div class="flex items-center gap-2 text-emerald-800 bg-emerald-100/80 border border-emerald-200 px-3.5 py-2.5 rounded-xl font-semibold text-sm">
+                        <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        <span>HELYES VÁLASZ! Minden helyes opciót eltaláltál.</span>
+                    </div>
+                `;
+            } else if (checkState.status === 'partial') {
+                statusBanner = `
+                    <div class="flex items-center gap-2 text-amber-900 bg-amber-100/80 border border-amber-200 px-3.5 py-2.5 rounded-xl font-semibold text-sm">
+                        <svg class="w-5 h-5 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                        </svg>
+                        <span>RÉSZBEN HELYES! Nézd át az összes opció részletes magyarázatát alább.</span>
+                    </div>
+                `;
+            } else {
+                statusBanner = `
+                    <div class="flex items-center gap-2 text-rose-900 bg-rose-100/80 border border-rose-200 px-3.5 py-2.5 rounded-xl font-semibold text-sm">
+                        <svg class="w-5 h-5 text-rose-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        <span>HELYTELEN VÁLASZ! Olvasd el a megoldások szakmai indoklását.</span>
+                    </div>
+                `;
+            }
+
+            const explanationsList = question.options.map(opt => {
+                const isRight = opt.isCorrect;
+                const itemStyle = isRight
+                    ? "border-l-4 border-l-emerald-500 bg-emerald-50/50"
+                    : "border-l-4 border-l-slate-300 bg-slate-50";
+                const tagStyle = isRight
+                    ? "text-emerald-700 bg-emerald-100"
+                    : "text-slate-600 bg-slate-200/80";
+                const tagLabel = isRight ? "HELYES OPCIÓ" : "HELYTELEN OPCIÓ";
+
+                return `
+                    <li class="p-3 rounded-r-xl ${itemStyle}">
+                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                            <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${tagStyle}">
+                                ${tagLabel}
+                            </span>
+                            <span class="text-sm font-semibold text-slate-900">${opt.text}</span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                            ${opt.explanation}
+                        </p>
+                    </li>
+                `;
+            }).join('');
+
+            return `
+                <div class="mt-5 pt-5 border-t border-slate-200 space-y-4">
+                    ${statusBanner}
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
+                            Részletes szakmai magyarázat minden válaszlehetőséghez:
+                        </h4>
+                        <ul class="space-y-2.5">
+                            ${explanationsList}
+                        </ul>
+                    </div>
+                </div>
+            `;
+        }
+
+        /**
+         * Kérdések megjelenítése az aktuális szűrő és állapot alapján.
+         */
+        function renderQuestions() {
+            const container = document.getElementById('questions-container');
+            const emptyState = document.getElementById('empty-filter-state');
+
+            const filteredQuestions = shuffledQuestions.filter(q => {
+                const state = checkedStates[q.id];
+                if (currentFilter === 'unanswered') return !state;
+                if (currentFilter === 'incorrect') return state && (state.status === 'incorrect' || state.status === 'partial');
+                return true;
+            });
+
+            if (filteredQuestions.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            container.innerHTML = filteredQuestions.map(q => {
+                const checkState = checkedStates[q.id];
+                const isChecked = Boolean(checkState);
+                const isMulti = q.correctCount > 1;
+
+                const typeBadge = isMulti
+                    ? `<span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            Több helyes válasz (${q.correctCount} db)
+                       </span>`
+                    : `<span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3" fill="currentColor"></circle></svg>
+                            1 helyes válasz
+                       </span>`;
+
+                let cardBorder = "border-slate-200";
+                if (isChecked) {
+                    if (checkState.status === 'correct') cardBorder = "border-emerald-300";
+                    else if (checkState.status === 'partial') cardBorder = "border-amber-300";
+                    else cardBorder = "border-rose-300";
+                }
+
+                return `
+                    <article id="card-q-${q.id}" class="bg-white border ${cardBorder} rounded-2xl p-5 sm:p-6 shadow-sm transition">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            ${typeBadge}
+                            <span class="text-xs font-medium text-slate-400">Kérdés #${q.id} / ${shuffledQuestions.length}</span>
+                        </div>
+
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug mb-4">
+                            ${q.question}
+                        </h3>
+
+                        <div class="space-y-2.5">
+                            ${q.options.map(opt => renderOptionHTML(q, opt, isChecked)).join('')}
+                        </div>
+
+                        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+                            ${!isChecked ? `
+                                <button
+                                    type="button"
+                                    data-check-qid="${q.id}"
+                                    class="check-single-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-indigo-600 active:scale-[0.99] transition shadow-sm"
+                                >
+                                    Válasz ellenőrzése
+                                </button>
+                            ` : `
+                                <button
+                                    type="button"
+                                    data-retry-qid="${q.id}"
+                                    class="retry-single-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+                                >
+                                    Kérdés újrakezdése
+                                </button>
+                            `}
+                        </div>
+
+                        ${isChecked ? renderExplanationBoxHTML(q, checkState) : ''}
+                    </article>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Eseménykezelők regisztrálása (delegálással a dinamikus elemekhez).
+         */
+        document.addEventListener('change', (e) => {
+            if (!e.target.classList.contains('option-input')) return;
+
+            const qid = Number(e.target.dataset.qid);
+            const oid = e.target.dataset.oid;
+            const question = shuffledQuestions.find(q => q.id === qid);
+            if (!question || checkedStates[qid]) return;
+
+            if (question.correctCount === 1) {
+                userSelections[qid] = new Set([oid]);
+            } else {
+                if (e.target.checked) {
+                    userSelections[qid].add(oid);
+                } else {
+                    userSelections[qid].delete(oid);
+                }
+            }
+
+            renderQuestions();
+        });
+
+        document.addEventListener('click', (e) => {
+            // Egyetlen kérdés ellenőrzése
+            const checkBtn = e.target.closest('.check-single-btn');
+            if (checkBtn) {
+                const qid = Number(checkBtn.dataset.checkQid);
+                if (evaluateQuestion(qid)) {
+                    renderQuestions();
+                    updateStats();
+                }
+                return;
+            }
+
+            // Egyetlen kérdés újrapróbálása
+            const retryBtn = e.target.closest('.retry-single-btn');
+            if (retryBtn) {
+                const qid = Number(retryBtn.dataset.retryQid);
+                delete checkedStates[qid];
+                userSelections[qid] = new Set();
+                const qIndex = shuffledQuestions.findIndex(q => q.id === qid);
+                if (qIndex !== -1) {
+                    shuffledQuestions[qIndex].options = shuffleArray(shuffledQuestions[qIndex].options);
+                }
+                renderQuestions();
+                updateStats();
+                return;
+            }
+
+            // Szűrő gombok
+            const filterBtn = e.target.closest('.filter-btn');
+            if (filterBtn) {
+                currentFilter = filterBtn.dataset.filter;
+                document.querySelectorAll('.filter-btn').forEach(btn => {
+                    btn.classList.remove('bg-slate-900', 'text-white');
+                    btn.classList.add('bg-slate-100', 'text-slate-700');
+                });
+                filterBtn.classList.remove('bg-slate-100', 'text-slate-700');
+                filterBtn.classList.add('bg-slate-900', 'text-white');
+                renderQuestions();
+                return;
+            }
+        });
+
+        // Összes megválaszolt (vagy összes) kérdés ellenőrzése
+        function handleCheckAll() {
+            let evaluatedNow = 0;
+            let unansweredCount = 0;
+
+            shuffledQuestions.forEach(q => {
+                if (!checkedStates[q.id]) {
+                    if (userSelections[q.id] && userSelections[q.id].size > 0) {
+                        evaluateQuestion(q.id);
+                        evaluatedNow++;
+                    } else {
+                        unansweredCount++;
+                    }
+                }
+            });
+
+            if (evaluatedNow === 0 && unansweredCount > 0) {
+                showToast('Még egyetlen új kérdésnél sem jelöltél be választ!', 'warning');
+                return;
+            }
+
+            renderQuestions();
+            updateStats();
+
+            if (unansweredCount > 0) {
+                showToast(`${evaluatedNow} kérdés kiértékelve. (${unansweredCount} megválaszolatlan kérdés maradt.)`);
+            } else {
+                showToast('Minden kérdés kiértékelve!');
+            }
+        }
+
+        // Teljes teszt újrakezdése és keverése
+        function handleResetAll() {
+            currentFilter = 'all';
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                const isAll = btn.dataset.filter === 'all';
+                btn.classList.toggle('bg-slate-900', isAll);
+                btn.classList.toggle('text-white', isAll);
+                btn.classList.toggle('bg-slate-100', !isAll);
+                btn.classList.toggle('text-slate-700', !isAll);
+            });
+            initQuiz();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast('A teszt újraindult, a válaszlehetőségek sorrendje újrakeverve.');
+        }
+
+        document.getElementById('btn-check-all').addEventListener('click', handleCheckAll);
+        document.getElementById('btn-check-all-bottom').addEventListener('click', handleCheckAll);
+        document.getElementById('btn-reset').addEventListener('click', handleResetAll);
+        document.getElementById('btn-reset-bottom').addEventListener('click', handleResetAll);
+
+        // Indítás oldalbetöltéskor
+        window.addEventListener('DOMContentLoaded', initQuiz);
+    </script>
+</body>
+</html>
